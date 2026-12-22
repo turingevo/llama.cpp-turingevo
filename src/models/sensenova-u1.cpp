@@ -190,7 +190,7 @@ llama_model_sensenova_u1::graph::graph(const llm_graph_params & params) : llm_gr
             cb(Vcur, "Vcur", il);
 
             cur = build_attn(inp_attn,
-                    layer.wo, layer.wo_b, layer.wo_s,
+                    layer.wo, layer.wo_b,
                     Qcur, Kcur, Vcur, nullptr, nullptr, nullptr, 1.0f/sqrtf(float(n_embd_head)), il);
         }
         if (il == n_layer - 1 && inp_out_ids) {
@@ -205,9 +205,9 @@ llama_model_sensenova_u1::graph::graph(const llm_graph_params & params) : llm_gr
         cb(cur, "ffn_norm", il);
 
         cur = build_ffn(cur,
-            layer.ffn_up,   NULL, layer.ffn_up_s,
-            layer.ffn_gate, NULL, layer.ffn_gate_s,
-            layer.ffn_down, NULL, layer.ffn_down_s,
+            layer.ffn_up,   NULL,
+            layer.ffn_gate, NULL,
+            layer.ffn_down, NULL,
             NULL,
             LLM_FFN_SILU, LLM_FFN_PAR, il);
         cb(cur, "ffn_out", il);
@@ -227,8 +227,9 @@ llama_model_sensenova_u1::graph::graph(const llm_graph_params & params) : llm_gr
     cb(cur, "result_norm", -1);
     res->t_embd = cur;
 
+    // lm_head
     if (!gen_pass && !cparams.embeddings) {
-        cur = build_lora_mm(model.output, cur, model.output_s);
+        cur = build_lora_mm(model.output, cur);
 
         cb(cur, "result_output", -1);
         res->t_logits = cur;

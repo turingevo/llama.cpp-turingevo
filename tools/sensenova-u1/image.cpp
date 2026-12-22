@@ -5,15 +5,7 @@
 #include <cstring>
 #include <limits>
 
-#if defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wcast-qual"
-#endif
-#define STB_IMAGE_IMPLEMENTATION
-#include "stb/stb_image.h"
-#if defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
+#include "wuffs/wuffs-image.h"
 
 namespace {
 
@@ -36,12 +28,11 @@ int ceil_factor(float v) {
     return (int) ceilf(v/k_grid)*k_grid;
 }
 
-// stb decodes RGBA; composite over white like PIL paste with the alpha mask
+// wuffs decodes RGB; alpha is dropped like mtmd
 bool decode(const unsigned char * data, int len, sensenova_image & img, std::string & err) {
     int w = 0;
     int h = 0;
-    int n = 0;
-    if (stbi_info_from_memory(data, len, &w, &h, &n) == 0) {
+    if (wuffs_image_info_from_memory(data, (size_t) len, &w, &h) == 0) {
         err = "unsupported image format";
         return false;
     }
@@ -54,7 +45,7 @@ bool decode(const unsigned char * data, int len, sensenova_image & img, std::str
         return false;
     }
 
-    unsigned char * px = stbi_load_from_memory(data, len, &w, &h, &n, 4);
+    unsigned char * px = wuffs_image_load_rgb_from_memory(data, (size_t) len, &w, &h);
     if (px == nullptr) {
         err = "cannot decode image";
         return false;
@@ -62,16 +53,9 @@ bool decode(const unsigned char * data, int len, sensenova_image & img, std::str
 
     img.w = w;
     img.h = h;
-    img.rgb.resize((size_t) w*h*3);
-    for (size_t i = 0; i < (size_t) w*h; ++i) {
-        const unsigned a = px[i*4 + 3];
-        for (int c = 0; c < 3; ++c) {
-            const unsigned v = px[i*4 + c];
-            img.rgb[i*3 + c] = (uint8_t) ((v*a + 255u*(255u - a) + 127u)/255u);
-        }
-    }
+    img.rgb.assign(px, px + (size_t) w*h*3);
 
-    stbi_image_free(px);
+    wuffs_image_free(px);
     return true;
 }
 
